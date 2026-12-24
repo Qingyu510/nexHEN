@@ -137,6 +137,7 @@ struct PanelLabel {
 PanelLabel info_label;
 PanelLabel network_label;
 PanelLabel system_label;
+PanelLabel model_label;
 
 std::string native_value(const std::string &text, const char *label) {
   std::string prefix = std::string(label) + ':';
@@ -204,7 +205,8 @@ void restore_label(PanelLabel &label) {
   release_handle(&label.widget);
 }
 
-void update_label(PanelLabel &label, InfoSection section, bool refresh) {
+void update_label(PanelLabel &label, InfoSection section, bool refresh,
+                  const std::string &extra = "") {
   MonoObject *widget = handle_target(label.widget);
   MonoObject *current = label_text(widget);
 
@@ -225,7 +227,8 @@ void update_label(PanelLabel &label, InfoSection section, bool refresh) {
 
   for (const std::string &line :
        info_rows(section,
-                 Mono_to_String((MonoString *)handle_target(label.original)))) {
+                 Mono_to_String((MonoString *)handle_target(label.original)) +
+                     extra)) {
     if (!text.empty())
       text += '\n';
 
@@ -245,6 +248,28 @@ void update_label(PanelLabel &label, InfoSection section, bool refresh) {
   set_property_value(widget, "Text", handle_target(label.replacement));
 }
 
+void hide_label(PanelLabel &label) {
+  MonoObject *widget = handle_target(label.widget);
+  MonoObject *current = label_text(widget);
+
+  if (!current || current == handle_target(label.replacement))
+    return;
+
+  release_handle(&label.original);
+  label.original = mono_gchandle_new(current, 0);
+
+  if (!label.replacement) {
+    MonoRoot empty((MonoObject *)mono_string_new(Root_Domain, ""));
+
+    if (!empty.get())
+      return;
+
+    label.replacement = mono_gchandle_new(empty.get(), 0);
+  }
+
+  set_property_value(widget, "Text", handle_target(label.replacement));
+}
+
 void find_labels(MonoObject *panel) {
   MonoObject *child = get_field_value(panel, "firstChild");
 
@@ -258,6 +283,8 @@ void find_labels(MonoObject *panel) {
       slot = &network_label;
     else if (text.rfind("Serial No:", 0) == 0)
       slot = &system_label;
+    else if (text.rfind("Model Name:", 0) == 0)
+      slot = &model_label;
 
     if (slot && !slot->widget)
       slot->widget = mono_gchandle_new(child, 0);
@@ -330,7 +357,12 @@ void show_info_panel() {
 
   update_label(info_label, kInfoSection, refresh);
   update_label(network_label, kNetworkSection, refresh);
-  update_label(system_label, kSystemSection, refresh);
+  hide_label(model_label);
+  update_label(system_label, kSystemSection, refresh,
+               model_label.original
+                   ? "\n" + Mono_to_String((MonoString *)handle_target(
+                                model_label.original))
+                   : "");
 }
 
 void hide_info_panel() {
@@ -716,6 +748,7 @@ void remove_info_panel() {
   restore_label(info_label);
   restore_label(network_label);
   restore_label(system_label);
+  restore_label(model_label);
 
   MonoObject *timer = handle_target(timer_handle);
 

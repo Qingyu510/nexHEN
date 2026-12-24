@@ -70,7 +70,24 @@ bool read_payload_list(std::vector<PayloadFile> &files) {
 }
 }
 
-void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic) {
+bool payload_manager_path(const std::string &path) {
+  return path.starts_with(PAYLOAD_MANAGER_DIR);
+}
+
+bool has_manager_payloads() {
+  std::vector<PayloadFile> files;
+
+  read_payload_list(files);
+
+  for (const PayloadFile &file : files)
+    if (payload_manager_path(file.path))
+      return true;
+
+  return false;
+}
+
+void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic,
+                     bool manager) {
 #ifdef __PROSPERO__
   xml_files.clear();
 #endif
@@ -82,6 +99,9 @@ void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic) {
   for (const PayloadFile &file : files) {
     if (count >= kMaxRows)
       break;
+
+    if (!automatic && payload_manager_path(file.path) != manager)
+      continue;
 
     const std::string id = row_id(
         automatic ? kAutoPayloadPrefix : kPayloadPrefix, file.name, count);
@@ -118,9 +138,11 @@ void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic) {
   if (!count)
     add_label(doc, list,
               automatic ? "id_no_auto_payloads_label" : "id_no_payloads_label",
-              known ? "No payloads found in " + display_dir(PAYLOAD_DIR) +
-                          ", /data/payloads or payloads on a drive"
-                    : std::string("Payload list loading; reopen Toolbox"));
+              !known ? std::string("Payload list loading; reopen Toolbox")
+              : manager
+                  ? "No payloads found in " + display_dir(PAYLOAD_MANAGER_DIR)
+                  : "No payloads found in " + display_dir(PAYLOAD_DIR) +
+                        ", /data/payloads or payloads on a drive");
 }
 
 #ifdef __ORBIS__

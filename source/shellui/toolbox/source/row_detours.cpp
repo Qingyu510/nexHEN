@@ -313,7 +313,7 @@ static void set_overlay_bits(unsigned mask, unsigned bits) {
   for (const ShellUISetting &setting : shellui_settings)
     if ((setting.bit & mask) &&
         config_enabled(setting.key) != ((bits & setting.bit) != 0))
-      ipc_send(SET_SETTING, {setting.key});
+      ipc_send(SET_SETTING, {setting.key, (bits & setting.bit) != 0});
 }
 
 static unsigned list_choice(const std::string &value) {
@@ -399,7 +399,9 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
       if (row.ident != id)
         continue;
 
-      ipc_send(INSTALL_PKG, {row.full_path});
+      if (package_failed(row.full_path))
+        ipc_send(INSTALL_PKG, {row.full_path});
+
       break;
     }
   } else if (id.starts_with("id_config_services_")) {
@@ -468,7 +470,10 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
       set_overlay_bits(list->mask, list->bits(list_choice(value)));
   } else if (id == "id_config_overlay_colors") {
   } else if (id.starts_with("id_config_overlay_")) {
-    ipc_send(SET_SETTING, {overlay_config_key(id)});
+    if (value == "0" || value == "1")
+      ipc_send(SET_SETTING, {overlay_config_key(id), value == "1"});
+    else
+      ipc_send(SET_SETTING, {overlay_config_key(id)});
   } else if (id == "id_config_home_screen_dev_panel") {
     ipc_send(SET_SETTING, {"home_screen.dev_panel"});
   } else if (id == "id_config_disc_close_player") {
@@ -477,6 +482,16 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
     ipc_send(SET_SETTING, {"disc.eject"});
   } else if (id == "id_config_mounts_external") {
     ipc_send(SET_SETTING, {"mounts.external"});
+  } else if (id == "id_config_debug_inject_shellui") {
+    ipc_send(SET_SETTING, {"debug.inject_shellui"});
+#ifdef __PROSPERO__
+  } else if (id == "id_config_debug_dump_rnps") {
+    ipc_send(SET_SETTING, {"debug.dump_rnps"});
+    dump_rnps_bundles = config_enabled("debug.dump_rnps");
+  } else if (id == "id_config_debug_log_regmgr") {
+    ipc_send(SET_SETTING, {"debug.log_regmgr"});
+    log_regmgr_keys = config_enabled("debug.log_regmgr");
+#endif
   } else if (id == "id_config_home_screen_show_title_ids") {
     ipc_send(SET_SETTING, {"home_screen.show_title_ids"});
 
@@ -508,7 +523,10 @@ int on_press_detour(MonoObject *Instance, MonoObject *element, MonoObject *e) {
             if (!entry.auto_load) {
               ipc_send(ACTION, {(int32_t)ACTION_LAUNCH_PAYLOAD, entry.file,
                                 entry.full_path});
-              queue_page_refresh(element, "payload_list");
+              queue_page_refresh(
+                  element, entry.full_path.starts_with(PAYLOAD_MANAGER_DIR)
+                               ? "manager_payloads"
+                               : "payload_list");
             } else {
               bool on = payload_auto(entry.file);
 
@@ -623,6 +641,14 @@ int on_pre_create_detour(MonoObject *Instance, MonoObject *element) {
     enabled = config_enabled("home_screen.dev_panel");
   else if (id == "id_config_mounts_external")
     enabled = config_enabled("mounts.external");
+  else if (id == "id_config_debug_inject_shellui")
+    enabled = config_enabled("debug.inject_shellui");
+#ifdef __PROSPERO__
+  else if (id == "id_config_debug_dump_rnps")
+    enabled = config_enabled("debug.dump_rnps");
+  else if (id == "id_config_debug_log_regmgr")
+    enabled = config_enabled("debug.log_regmgr");
+#endif
   else if (id == "id_config_disc_close_player")
     enabled = config_enabled("disc.close_player");
   else if (id == "id_config_disc_eject")

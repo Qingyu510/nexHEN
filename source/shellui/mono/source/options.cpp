@@ -159,26 +159,22 @@ void option_add_detour(MonoObject *factory, MonoString *label, uint64_t first,
 #ifdef __PROSPERO__
 
 static std::string option_title_id(const std::string &url) {
+  const size_t fragment = url.find('#');
+  const size_t end = std::min(fragment, url.size());
   for (const char *key : {"titleid=", "id="}) {
-    auto found = std::search(
-        url.begin(), url.end(), key, key + strlen(key),
-        [](char a, char b) { return tolower((unsigned char)a) == b; });
-
-    if (found == url.end() ||
-        (found != url.begin() && found[-1] != '?' && found[-1] != '&'))
-      continue;
-
-    std::string title(found + strlen(key), url.end());
-    title.resize(std::min(title.size(), title.find_first_of("&#")));
-
-    if (title.size() != 9)
-      continue;
-
-    for (char c : title)
-      if (!isalnum((unsigned char)c))
-        return {};
-
-    return title;
+    size_t at = url.find('?');
+    while (at < end) {
+      const size_t start = at + 1;
+      at = std::min(url.find('&', start), end);
+      const size_t n = strlen(key);
+      if (at - start != n + 9 ||
+          strncasecmp(url.data() + start, key, n) != 0)
+        continue;
+      std::string title = url.substr(start + n, 9);
+      if (std::all_of(title.begin(), title.end(),
+                      [](unsigned char c) { return isalnum(c); }))
+        return title;
+    }
   }
 
   return {};
@@ -323,7 +319,7 @@ void create_json_detour(MonoObject *inst, MonoObject *array, MonoString *id,
     if (!title.empty() && home_folders_active())
       for (const FolderOption &option : folder_options(title))
         add_option_entry(inst, array, option.id.c_str(), option.label,
-                         option.url, actionId, subMenu, enable);
+                         option.url, actionId, subMenu, true);
 
     return;
   }

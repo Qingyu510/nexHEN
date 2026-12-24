@@ -60,6 +60,8 @@ inline constexpr ToolboxItem toolbox_items[] = {
      "From /data/" NAME
      "/payloads or plugins, /data/payloads or payloads on a drive",
      "folder"},
+    {"id_payloads", "id_manager_payloads", "Payload Manager", "setting_list",
+     "From /data/pldmgr/payloads", "folder"},
     {"id_payloads", "id_auto_payloads", "Load at Startup", "setting_list",
      "Choose automatic payloads", "autoload"},
     {"", "id_plugins", "Plugins", "setting_list",
@@ -306,6 +308,17 @@ inline constexpr ToolboxItem toolbox_items[] = {
 #endif
     {"id_debug", "id_restart_daemon", "Restart Daemon", "button",
      "Restarts " NAME " while keeping service payloads running", "sync"},
+    {"id_debug", "id_config_debug_inject_shellui", "Load into ShellUI",
+     "toggle_switch",
+     "Off leaves ShellUI stock from the next load, without this toolbox",
+     nullptr},
+#ifdef __PROSPERO__
+    {"id_debug", "id_config_debug_dump_rnps", "Dump System UI Bundles",
+     "toggle_switch",
+     "Saves each system UI bundle to " RNPS_DUMP_DIR " as it loads", nullptr},
+    {"id_debug", "id_config_debug_log_regmgr", "Log Registry Reads",
+     "toggle_switch", "Logs every registry key ShellUI reads", nullptr},
+#endif
     {"", "id_nexhen_debug_settings", "Debug Settings", "link",
      "The console's own debug settings", "wrench"},
     {"", "id_button_update_toolbox", "Update " NAME_SYM, "button",
@@ -381,7 +394,10 @@ void append_qr_text(XMLDocument &doc, XMLElement *list, const char *page);
 void append_cheats(XMLDocument &doc, XMLElement *list);
 void append_packages(XMLDocument &doc, XMLElement *list);
 void append_queue(XMLDocument &doc, XMLElement *list);
-void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic);
+void append_payloads(XMLDocument &doc, XMLElement *list, bool automatic,
+                     bool manager);
+bool payload_manager_path(const std::string &path);
+bool has_manager_payloads();
 void append_plugins(XMLDocument &doc, XMLElement *list);
 
 std::vector<InstalledTitle> read_title_list();

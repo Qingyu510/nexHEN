@@ -170,8 +170,7 @@ std::string package_status_text(const QueueEntry &entry) {
     return entry.message.empty() ? "Paused" : entry.message;
 
   if (entry.state == "done")
-    return entry.message.empty() ? "Installed · press to install again"
-                                 : entry.message;
+    return entry.message.empty() ? "Installed" : entry.message;
 
   if (entry.state == "error")
     return entry.message.empty() ? "Install failed · press to retry"
@@ -384,6 +383,14 @@ void append_packages(XMLDocument &doc, XMLElement *list) {
     add_label(doc, list, "id_no_pkgs_label", "No packages found on any drive");
 
   add_label(doc, list, "id_pkg_upload_hint", package_upload_hint());
+}
+
+bool package_failed(const std::string &target) {
+  for (const QueueEntry &entry : package_queue())
+    if (entry.target == target)
+      return entry.state == "error";
+
+  return false;
 }
 
 void append_queue(XMLDocument &doc, XMLElement *list) {

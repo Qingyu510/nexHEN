@@ -119,10 +119,6 @@ static bool control(int requested, unsigned &target, unsigned &stock,
 
   close(fd);
 
-  if (changed)
-    hen_log(PASS, "[Fan] Target %u C -> %u C; verified",
-            current[FAN_TARGET_BYTE], target);
-
   return true;
 }
 

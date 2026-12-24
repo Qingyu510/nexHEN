@@ -38,8 +38,8 @@ constexpr const char *credit_lines[] = {
 
 constexpr const char *tester_lines[] = {
     "Thank you to everyone who tested " NAME_SYM " on their consoles.",
-    "ArabPixel   kalaposfos   zReal   Grum   GOTAY   RaringM   Nobody64   "
-    "Optus"};
+    "ArabPixel   kalaposfos   zReal   Grum   GOTAY   RaringM",
+    "Nobody64   Optus   Basil   earthonion   TRESOP"};
 
 constexpr const char *reference_lines[] = {
     "etaHEN (+ its forks)   PS4-HEN   Orbis Toolbox",

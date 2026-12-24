@@ -466,10 +466,17 @@ static void resume_item(int id) {
   if (!it)
     return;
 
+  bool active = it->pause_req;
+
   it->pause_req = false;
 
-  if (it->state == QState::Paused)
+  if (it->state == QState::Paused && !active)
     it->state = QState::Waiting;
+}
+
+static bool started(const QItem &it) {
+  return it.state == QState::Installing ||
+         (it.state == QState::Paused && it.pause_req);
 }
 
 static bool cancel_item(int id) {
@@ -479,7 +486,7 @@ static bool cancel_item(int id) {
   if (!it)
     return false;
 
-  if (it->state == QState::Installing) {
+  if (started(*it)) {
     it->cancel_req = true;
     it->msg = "Cancelling...";
     return false;
@@ -496,7 +503,7 @@ static bool cancel_item(int id) {
 }
 
 static bool drop_locked(std::vector<QItem>::iterator &it) {
-  if (it->state == QState::Installing) {
+  if (started(*it)) {
     it->cancel_req = true;
     it->msg = "Cancelling...";
     ++it;

@@ -29,7 +29,7 @@ along with this program; see the file COPYING. If not, see
 <p align="center">
   <a href="https://github.com/ItsJokerZz/nexHEN/releases/latest"><img src="https://img.shields.io/github/v/release/ItsJokerZz/nexHEN?include_prereleases&style=flat-square&label=version&color=8957e5" alt="Latest version"></a>
   <a href="https://github.com/ItsJokerZz/nexHEN/releases"><img src="https://img.shields.io/github/downloads/ItsJokerZz/nexHEN/total?style=flat-square&label=downloads&color=2ea44f" alt="Downloads"></a>
-  <a href="https://github.com/ItsJokerZz/nexHEN/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/ItsJokerZz/nexHEN/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
+  <a href="https://github.com/ItsJokerZz/nexHEN/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/ItsJokerZz/nexHEN/build.yml?branch=release&style=flat-square&label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/PS4-003791?style=flat-square" alt="PS4">
   <img src="https://img.shields.io/badge/PS5-0070d1?style=flat-square" alt="PS5">
   <a href="LICENSE"><img src="https://img.shields.io/badge/GPLv3%2B-d73a49?style=flat-square" alt="License: GPLv3+"></a>
@@ -76,7 +76,7 @@ Core HEN features such as fake PKG support rely on kstuff on both consoles.
    - **PS5**: send `nexHEN-PS5.elf` to an ELF loader on port 9021.
 3. Open **Settings > ★ nexHEN Toolbox**, or the toolbox entry in the quick menu.
 
-Put payloads, plugins and packages in `/data/nexHEN/payloads`, `plugins` and `pkgs` over FTP, or [anywhere else nexHEN looks](docs/configuration.md#where-nexhen-looks-for-files).
+Put payloads, plugins and packages in `/data/nexHEN/payloads`, `plugins` and `pkgs` over FTP, or [anywhere else nexHEN looks](docs/configuration.md#where-nexhen-looks-for-files). Any `payloads` or `plugins` folder in `/data` or on a drive, or one folder down such as `/data/GoldHEN/plugins` or `/data/etaHEN/payloads`, is found too, so files you already have from another HEN show up without moving them.
 
 ## Why nexHEN
 
@@ -128,9 +128,10 @@ Everything works on both consoles unless it is marked **PS4** or **PS5**.
 ### Payloads and plugins
 
 - Start or stop any payload, or load it at startup in the order you choose.
-- ELF payloads on both consoles; **PS4**: BIN payloads too.
-- Load or unload plugins in the running game.
+- ELF and SELF payloads on both consoles; **PS4**: BIN and legacy ELF payloads too, such as ones built with [PS4-Kernel-SDK](https://github.com/Prefixmodz/PS4-Kernel-SDK).
+- Load or unload plugins in the running game: signed or unsigned PRX and SPRX modules, and ELF plugins started inside the game.
 - Autoload plugins for every title or chosen titles.
+- Finds `payloads` and `plugins` folders in `/data` and on drives, including ones left by other HENs.
 
 ### Cheats
 
@@ -141,7 +142,7 @@ Everything works on both consoles unless it is marked **PS4** or **PS5**.
 
 - Finds packages on internal storage and every connected drive.
 - Install one, or queue several and install them all.
-- Install from a URL, a path on the console or a web upload page.
+- Install from a URL, a path on the console or a web upload page. URLs are followed through redirects first.
 
 ### Services
 
@@ -205,6 +206,7 @@ nexHEN is made by [ItsJokerZz](https://github.com/ItsJokerZz), standing on the s
 <table>
   <tr><td>ArabPixel</td><td>kalaposfos</td><td>zReal</td><td>Grum</td></tr>
   <tr><td>GOTAY</td><td>RaringM</td><td>Nobody64</td><td>Optus</td></tr>
+  <tr><td>Basil</td><td>earthonion</td><td>TRESOP</td></tr>
 </table>
 
 ### Built on

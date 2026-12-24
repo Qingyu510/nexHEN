@@ -121,7 +121,7 @@ function actions(item) {
   const list = [];
   if (item.state === 'installing' || item.state === 'waiting') list.push(['pause', 'Pause']);
   if (item.state === 'paused') list.push(['resume', 'Resume']);
-  if (item.state === 'error' || item.state === 'done') list.push(['retry', 'Retry']);
+  if (item.state === 'error') list.push(['retry', 'Retry']);
   if (item.state !== 'done') list.push(['cancel', 'Stop']);
   return list;
 }

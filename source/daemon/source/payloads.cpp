@@ -56,18 +56,23 @@ static bool valid_payload_name(const std::string &name) {
       name.find('\0') != std::string::npos)
     return false;
 
-#ifdef __ORBIS__
-  if (!strcasecmp(name.c_str(), "payload.bin"))
-    return false;
-#endif
-
   return payload_extension(file_extension(name));
+}
+
+static bool hen_boot_payload(const std::string &path) {
+  if (strcasecmp(base_name(path).c_str(), "payload.bin"))
+    return false;
+
+  MappedFile image(path, 0);
+
+  return image_release(image.data, image.size).build >= 0;
 }
 
 static bool usable_payload(const std::string &path) {
   struct stat st {};
 
-  return !lstat(path.c_str(), &st) && S_ISREG(st.st_mode) && st.st_size > 0;
+  return !lstat(path.c_str(), &st) && S_ISREG(st.st_mode) && st.st_size > 0 &&
+         !hen_boot_payload(path);
 }
 
 static std::string payload_path(const std::string &name) {
@@ -264,6 +269,46 @@ MappedFile::~MappedFile() {
     munmap(data, size);
 }
 
+template <typename Relay> static pid_t launch_through_loader(Relay relay) {
+  pid_t loader = find_proc_by_name("elfldr.elf");
+
+  if (loader <= 0) {
+    hen_log(ERROR,
+            "[Payload] elfldr.elf is not running; the payload was not sent");
+    return -1;
+  }
+
+  const auto before = proc_list();
+
+  if (!relay())
+    return -1;
+
+  for (unsigned i = 0; i < 20; ++i) {
+    usleep(100000);
+
+    for (const process_info &process : proc_list()) {
+      if (process.process_id == getpid() ||
+          (process.parent_id != loader && process.name != "Payload"))
+        continue;
+
+      bool known = false;
+
+      for (const process_info &old : before)
+        known |= same_instance(old, process);
+
+      if (!known)
+        return process.process_id;
+    }
+  }
+
+  hen_log(ERROR,
+          "[Payload] The loader (PID %d) took the payload but no new process "
+          "appeared within 2 seconds",
+          (int)loader);
+
+  return -1;
+}
+
 #ifdef __ORBIS__
 
 struct PayloadProcess {
@@ -333,51 +378,12 @@ static int record_payload(const std::string &name, pid_t pid) {
   return 0;
 }
 
-template <typename Relay> static pid_t launch_through_loader(Relay relay) {
-  pid_t loader = find_proc_by_name("elfldr.elf");
-
-  if (loader <= 0) {
-    hen_log(ERROR,
-            "[Payload] elfldr.elf is not running; the payload was not sent");
-    return -1;
-  }
-
-  const auto before = proc_list();
-
-  if (!relay())
-    return -1;
-
-  for (unsigned i = 0; i < 20; ++i) {
-    usleep(100000);
-
-    for (const process_info &process : proc_list()) {
-      if (process.process_id == getpid() ||
-          (process.parent_id != loader && process.name != "Payload"))
-        continue;
-
-      bool known = false;
-
-      for (const process_info &old : before)
-        known |= same_instance(old, process);
-
-      if (!known)
-        return process.process_id;
-    }
-  }
-
-  hen_log(ERROR,
-          "[Payload] The loader (PID %d) took the payload but no new process "
-          "appeared within 2 seconds",
-          (int)loader);
-
-  return -1;
-}
-
 static pid_t launch_image(const uint8_t *data, size_t size,
                           std::string &message) {
   pid_t pid = -1;
 
-  if (is_elf_header(data, size) && !is_legacy_elf(data, size)) {
+  if (is_self_header(data, size) ||
+      (is_elf_header(data, size) && !is_legacy_elf(data, size))) {
     pid = launch_through_loader([&] { return relay_elf(data, size); });
   } else {
     if (ensure_binldr())
@@ -385,7 +391,9 @@ static pid_t launch_image(const uint8_t *data, size_t size,
   }
 
   if (pid <= 0)
-    message = "The loader did not start the payload";
+    message = find_proc_by_name("elfldr.elf") > 0
+                  ? "The loader did not start the payload"
+                  : "Turn on ELF Loader in the toolbox to start payloads";
 
   return pid;
 }
@@ -462,10 +470,15 @@ static pid_t payload_pid(const std::string &name,
 
 static pid_t launch(const std::string &name, const MappedFile &image,
                     std::string &message) {
-  pid_t pid = spawn_payload(name.c_str(), image.data, image.size);
+  const bool self = is_self_header(image.data, image.size);
+  pid_t pid = self ? launch_through_loader(
+                         [&] { return relay_elf(image.data, image.size); })
+                   : spawn_payload(name.c_str(), image.data, image.size);
 
   if (pid <= 0)
-    message = "The payload could not be started";
+    message = self && find_proc_by_name("elfldr.elf") <= 0
+                  ? "Turn on ELF Loader in the toolbox to start SELF payloads"
+                  : "The payload could not be started";
 
   return pid;
 }
@@ -478,13 +491,16 @@ static bool forward_payload(const std::string &name, const uint8_t *data,
   }
 
   std::vector<uint8_t> image(data, data + size);
+  const bool self = is_self_header(data, size);
 
-  if (!elf_valid(image.data(), image.size())) {
-    message = "Only ELF payloads can be started on PS5";
+  if (!self && !elf_valid(image.data(), image.size())) {
+    message = "Only ELF and SELF payloads can be started on PS5";
     return false;
   }
 
-  pid_t pid = spawn_payload(name.c_str(), image.data(), image.size());
+  pid_t pid = self ? launch_through_loader(
+                         [&] { return relay_elf(image.data(), image.size()); })
+                   : spawn_payload(name.c_str(), image.data(), image.size());
 
   if (pid <= 0) {
     message = "The payload could not be started";
@@ -569,7 +585,25 @@ static bool switch_payload(const std::string &name, int wanted,
 
 bool set_payload_running(const std::string &name, int wanted,
                          std::string &message) {
-  return switch_payload(name, wanted, message);
+  if (!switch_payload(name, wanted, message))
+    return false;
+
+  if (message != "1" || !wanted)
+    return true;
+
+  for (unsigned i = 0; i < 20; ++i) {
+    if (payload_pid(name, proc_list()) > 0) {
+      usleep(50000);
+      continue;
+    }
+
+    hen_log(INFO, "[Payload] %s ran and exited", name.c_str());
+    notify("%s ran and finished", name.c_str());
+    message = "0";
+    break;
+  }
+
+  return true;
 }
 
 bool launch_payload(const std::string &name, const std::string &requested,
